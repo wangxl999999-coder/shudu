@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>数独游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .game-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .game-title {
+            font-size: 2.5rem;
+            color: #667eea;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .game-stats {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            font-size: 1.1rem;
+            color: #555;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 1.3rem;
+        }
+
+        .sudoku-board {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 1px;
+            background-color: #333;
+            padding: 3px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            aspect-ratio: 1;
+        }
+
+        .cell {
+            background-color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .cell:hover:not(.fixed) {
+            background-color: #f0f4ff;
+        }
+
+        .cell.selected {
+            background-color: #d6e0ff;
+        }
+
+        .cell.fixed {
+            color: #333;
+            background-color: #f5f5f5;
+            cursor: default;
+        }
+
+        .cell.user-input {
+            color: #667eea;
+        }
+
+        .cell.error {
+            background-color: #ffcccc;
+            color: #cc0000;
+        }
+
+        .cell.correct {
+            background-color: #ccffcc;
+            color: #006600;
+        }
+
+        /* 3x3 宫格边框 */
+        .cell:nth-child(3n) {
+            border-right: 2px solid #333;
+        }
+
+        .cell:nth-child(9n) {
+            border-right: none;
+        }
+
+        .cell:nth-child(n+19):nth-child(-n+27),
+        .cell:nth-child(n+46):nth-child(-n+54) {
+            border-bottom: 2px solid #333;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .number-buttons {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 5px;
+        }
+
+        .number-btn {
+            aspect-ratio: 1;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border: 2px solid #667eea;
+            background-color: #fff;
+            color: #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .number-btn:hover {
+            background-color: #667eea;
+            color: #fff;
+            transform: translateY(-2px);
+        }
+
+        .number-btn:active {
+            transform: translateY(0);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .action-btn {
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background-color: #f0f0f0;
+            color: #555;
+        }
+
+        .btn-secondary:hover {
+            background-color: #e0e0e0;
+            transform: translateY(-2px);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ff8e8e 100%);
+            color: #fff;
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 107, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%);
+            color: #fff;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(86, 171, 47, 0.4);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            animation: modalPop 0.3s ease;
+        }
+
+        @keyframes modalPop {
+            0% {
+                transform: scale(0.8);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal-title {
+            font-size: 2rem;
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .modal-message {
+            font-size: 1.1rem;
+            color: #555;
+            margin-bottom: 25px;
+        }
+
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 400px) {
+            .game-container {
+                padding: 15px;
+            }
+
+            .game-title {
+                font-size: 2rem;
+            }
+
+            .cell {
+                font-size: 1.2rem;
+            }
+
+            .number-btn {
+                font-size: 1rem;
+            }
+
+            .action-btn {
+                padding: 10px 15px;
+                font-size: 0.9rem;
+                min-width: 80px;
+            }
+
+            .game-stats {
+                font-size: 1rem;
+                gap: 15px;
+            }
+        }
+
+        /* 深色模式支持 */
+        @media (prefers-color-scheme: dark) {
+            body {
+                background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            }
+
+            .game-container {
+                background: rgba(30, 30, 50, 0.95);
+            }
+
+            .game-title {
+                color: #a5b4fc;
+            }
+
+            .stat-value {
+                color: #a5b4fc;
+            }
+
+            .cell {
+                background-color: #2d2d44;
+                color: #e0e0e0;
+            }
+
+            .cell:hover:not(.fixed) {
+                background-color: #3d3d5c;
+            }
+
+            .cell.selected {
+                background-color: #4d4d70;
+            }
+
+            .cell.fixed {
+                background-color: #252538;
+            }
+
+            .cell.user-input {
+                color: #a5b4fc;
+            }
+
+            .number-btn {
+                background-color: #2d2d44;
+                border-color: #a5b4fc;
+                color: #a5b4fc;
+            }
+
+            .number-btn:hover {
+                background-color: #a5b4fc;
+                color: #1a1a2e;
+            }
+
+            .btn-secondary {
+                background-color: #3d3d5c;
+                color: #e0e0e0;
+            }
+
+            .btn-secondary:hover {
+                background-color: #4d4d70;
+            }
+
+            .modal-content {
+                background: #2d2d44;
+            }
+
+            .modal-message {
+                color: #e0e0e0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <h1 class="game-title">🎯 数独游戏</h1>
+            <div class="game-stats">
+                <div class="stat-item">
+                    <span>🏆 胜利:</span>
+                    <span class="stat-value" id="winCount">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>⏱️ 用时:</span>
+                    <span class="stat-value" id="timer">00:00</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="sudoku-board" id="sudokuBoard">
+            <!-- 动态生成单元格 -->
+        </div>
+
+        <div class="controls">
+            <div class="number-buttons">
+                <button class="number-btn" data-value="1">1</button>
+                <button class="number-btn" data-value="2">2</button>
+                <button class="number-btn" data-value="3">3</button>
+                <button class="number-btn" data-value="4">4</button>
+                <button class="number-btn" data-value="5">5</button>
+                <button class="number-btn" data-value="6">6</button>
+                <button class="number-btn" data-value="7">7</button>
+                <button class="number-btn" data-value="8">8</button>
+                <button class="number-btn" data-value="9">9</button>
+            </div>
+
+            <div class="action-buttons">
+                <button class="action-btn btn-primary" id="newGameBtn">🎮 新游戏</button>
+                <button class="action-btn btn-secondary" id="eraseBtn">🗑️ 擦除</button>
+                <button class="action-btn btn-secondary" id="hintBtn">💡 提示</button>
+                <button class="action-btn btn-success" id="checkBtn">✅ 检查</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 胜利弹窗 -->
+    <div class="modal" id="winModal">
+        <div class="modal-content">
+            <h2 class="modal-title">🎉 恭喜通关！</h2>
+            <p class="modal-message" id="winMessage">你成功完成了数独游戏！</p>
+            <button class="action-btn btn-primary" id="playAgainBtn">再玩一局</button>
+        </div>
+    </div>
+
+    <script>
+        // 数独游戏类
+        class SudokuGame {
+            constructor() {
+                this.board = [];
+                this.originalBoard = [];
+                this.solution = [];
+                this.selectedCell = null;
+                this.timer = 0;
+                this.timerInterval = null;
+                this.winCount = this.getWinCount();
+                
+                this.initElements();
+                this.bindEvents();
+                this.newGame();
+                this.updateWinCountDisplay();
+            }
+
+            // 初始化DOM元素
+            initElements() {
+                this.boardElement = document.getElementById('sudokuBoard');
+                this.timerElement = document.getElementById('timer');
+                this.winCountElement = document.getElementById('winCount');
+                this.winModal = document.getElementById('winModal');
+                this.winMessage = document.getElementById('winMessage');
+                this.newGameBtn = document.getElementById('newGameBtn');
+                this.eraseBtn = document.getElementById('eraseBtn');
+                this.hintBtn = document.getElementById('hintBtn');
+                this.checkBtn = document.getElementById('checkBtn');
+                this.playAgainBtn = document.getElementById('playAgainBtn');
+            }
+
+            // 绑定事件
+            bindEvents() {
+                // 数字按钮
+                document.querySelectorAll('.number-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const value = parseInt(btn.dataset.value);
+                        this.placeNumber(value);
+                    });
+                });
+
+                // 操作按钮
+                this.newGameBtn.addEventListener('click', () => this.newGame());
+                this.eraseBtn.addEventListener('click', () => this.eraseCell());
+                this.hintBtn.addEventListener('click', () => this.showHint());
+                this.checkBtn.addEventListener('click', () => this.checkBoard());
+                this.playAgainBtn.addEventListener('click', () => {
+                    this.hideWinModal();
+                    this.newGame();
+                });
+
+                // 键盘事件
+                document.addEventListener('keydown', (e) => {
+                    if (e.key >= '1' && e.key <= '9') {
+                        this.placeNumber(parseInt(e.key));
+                    } else if (e.key === 'Backspace' || e.key === 'Delete') {
+                        this.eraseCell();
+                    } else if (e.key === 'ArrowUp') {
+                        this.moveSelection(0, -1);
+                    } else if (e.key === 'ArrowDown') {
+                        this.moveSelection(0, 1);
+                    } else if (e.key === 'ArrowLeft') {
+                        this.moveSelection(-1, 0);
+                    } else if (e.key === 'ArrowRight') {
+                        this.moveSelection(1, 0);
+                    }
+                });
+
+                // 点击弹窗外部关闭
+                this.winModal.addEventListener('click', (e) => {
+                    if (e.target === this.winModal) {
+                        this.hideWinModal();
+                    }
+                });
+            }
+
+            // 生成数独
+            generateSudoku() {
+                // 创建空棋盘
+                this.board = Array(9).fill(null).map(() => Array(9).fill(0));
+                
+                // 使用回溯算法生成完整数独
+                this.solveSudoku(this.board);
+                
+                // 保存解决方案
+                this.solution = this.board.map(row => [...row]);
+                
+                // 移除数字，生成游戏棋盘
+                this.removeNumbers();
+                
+                // 保存原始棋盘
+                this.originalBoard = this.board.map(row => [...row]);
+            }
+
+            // 数独求解算法（回溯法）
+            solveSudoku(board) {
+                const empty = this.findEmpty(board);
+                if (!empty) return true;
+
+                const [row, col] = empty;
+                const numbers = this.shuffleArray([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+
+                for (const num of numbers) {
+                    if (this.isValid(board, row, col, num)) {
+                        board[row][col] = num;
+                        if (this.solveSudoku(board)) return true;
+                        board[row][col] = 0;
+                    }
+                }
+                return false;
+            }
+
+            // 寻找空格
+            findEmpty(board) {
+                for (let i = 0; i < 9; i++) {
+                    for (let j = 0; j < 9; j++) {
+                        if (board[i][j] === 0) return [i, j];
+                    }
+                }
+                return null;
+            }
+
+            // 检查数字是否有效
+            isValid(board, row, col, num) {
+                // 检查行
+                for (let i = 0; i < 9; i++) {
+                    if (board[row][i] === num) return false;
+                }
+
+                // 检查列
+                for (let i = 0; i < 9; i++) {
+                    if (board[i][col] === num) return false;
+                }
+
+                // 检查3x3宫格
+                const boxRow = Math.floor(row / 3) * 3;
+                const boxCol = Math.floor(col / 3) * 3;
+                for (let i = 0; i < 3; i++) {
+                    for (let j = 0; j < 3; j++) {
+                        if (board[boxRow + i][boxCol + j] === num) return false;
+                    }
+                }
+
+                return true;
+            }
+
+            // 移除数字生成游戏
+            removeNumbers() {
+                // 决定难度级别（移除数字数量）
+                const difficulty = 'medium'; // easy, medium, hard
+                let cellsToRemove;
+                
+                switch (difficulty) {
+                    case 'easy':
+                        cellsToRemove = 35;
+                        break;
+                    case 'medium':
+                        cellsToRemove = 45;
+                        break;
+                    case 'hard':
+                        cellsToRemove = 55;
+                        break;
+                    default:
+                        cellsToRemove = 45;
+                }
+
+                const positions = [];
+                for (let i = 0; i < 9; i++) {
+                    for (let j = 0; j < 9; j++) {
+                        positions.push([i, j]);
+                    }
+                }
+
+                // 随机打乱位置
+                this.shuffleArray(positions);
+
+                // 移除数字
+                for (let i = 0; i < cellsToRemove; i++) {
+                    const [row, col] = positions[i];
+                    this.board[row][col] = 0;
+                }
+            }
+
+            // 数组洗牌
+            shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+
+            // 渲染棋盘
+            renderBoard() {
+                this.boardElement.innerHTML = '';
+
+                for (let i = 0; i < 9; i++) {
+                    for (let j = 0; j < 9; j++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.dataset.row = i;
+                        cell.dataset.col = j;
+
+                        const value = this.board[i][j];
+                        if (value !== 0) {
+                            cell.textContent = value;
+                            if (this.originalBoard[i][j] !== 0) {
+                                cell.classList.add('fixed');
+                            } else {
+                                cell.classList.add('user-input');
+                            }
+                        }
+
+                        cell.addEventListener('click', () => this.selectCell(i, j));
+                        this.boardElement.appendChild(cell);
+                    }
+                }
+            }
+
+            // 选择单元格
+            selectCell(row, col) {
+                // 清除之前的选择
+                document.querySelectorAll('.cell.selected').forEach(cell => {
+                    cell.classList.remove('selected');
+                });
+
+                // 选择新单元格
+                const cell = this.getCellElement(row, col);
+                if (cell) {
+                    cell.classList.add('selected');
+                    this.selectedCell = { row, col };
+                }
+            }
+
+            // 获取单元格元素
+            getCellElement(row, col) {
+                return this.boardElement.children[row * 9 + col];
+            }
+
+            // 放置数字
+            placeNumber(value) {
+                if (!this.selectedCell) {
+                    // 如果没有选择单元格，选择第一个空单元格
+                    for (let i = 0; i < 9; i++) {
+                        for (let j = 0; j < 9; j++) {
+                            if (this.originalBoard[i][j] === 0) {
+                                this.selectCell(i, j);
+                                break;
+                            }
+                        }
+                        if (this.selectedCell) break;
+                    }
+                }
+
+                if (!this.selectedCell) return;
+
+                const { row, col } = this.selectedCell;
+                
+                // 只能在非固定单元格上操作
+                if (this.originalBoard[row][col] !== 0) return;
+
+                this.board[row][col] = value;
+                this.renderBoard();
+                this.selectCell(row, col);
+
+                // 检查是否完成
+                if (this.isBoardComplete()) {
+                    if (this.checkSolution()) {
+                        this.gameWon();
+                    }
+                }
+            }
+
+            // 擦除单元格
+            eraseCell() {
+                if (!this.selectedCell) return;
+
+                const { row, col } = this.selectedCell;
+                
+                // 只能擦除非固定单元格
+                if (this.originalBoard[row][col] !== 0) return;
+
+                this.board[row][col] = 0;
+                this.renderBoard();
+                this.selectCell(row, col);
+            }
+
+            // 显示提示
+            showHint() {
+                // 找到所有错误的单元格或空的用户输入单元格
+                const cellsToHint = [];
+                
+                for (let i = 0; i < 9; i++) {
+                    for (let j = 0; j < 9; j++) {
+                        if (this.originalBoard[i][j] === 0) {
+                            if (this.board[i][j] !== this.solution[i][j]) {
+                                cellsToHint.push({ row: i, col: j });
+                            }
+                        }
+                    }
+                }
+
+                if (cellsToHint.length === 0) return;
+
+                // 随机选择一个单元格提示
+                const hintCell = cellsToHint[Math.floor(Math.random() * cellsToHint.length)];
+                const { row, col } = hintCell;
+
+                // 高亮提示单元格
+                const cellElement = this.getCellElement(row, col);
+                if (cellElement) {
+                    cellElement.classList.add('correct');
+                    
+                    // 显示正确答案
+                    this.board[row][col] = this.solution[row][col];
+                    this.renderBoard();
+                    
+                    // 保持高亮
+                    const newCellElement = this.getCellElement(row, col);
+                    if (newCellElement) {
+                        newCellElement.classList.add('correct');
+                        setTimeout(() => {
+                            newCellElement.classList.remove('correct');
+                        }, 2000);
+                    }
+                }
+            }
+
+            // 检查棋盘
+            checkBoard() {
+                let hasErrors = false;
+
+                // 清除所有错误标记
+                document.querySelectorAll('.cell.error').forEach(cell => {
+                    cell.classList.remove('error');
+                });
+
+                // 检查所有用户输入的数字
+                for (let i = 0; i < 9; i++) {
+                    for (let j = 0; j < 9; j++) {
+                        if (this.originalBoard[i][j] === 0 && this.board[i][j] !== 0) {
+                            if (this.board[i][j] !== this.solution[i][j]) {
+                                const cellElement = this.getCellElement(i, j);
+                                if (cellElement) {
+                                    cellElement.classList.add('error');
+                                }
+                                hasErrors = true;
+                            }
+                        }
+                    }
+                }
+
+                if (!hasErrors) {
+                    // 没有错误，检查是否完成
+                    if (this.isBoardComplete()) {
+                        this.gameWon();
+                    } else {
+                        // 提示继续加油
+                        this.showTemporaryMessage('目前没有错误，继续加油！💪', 'success');
+                    }
+                }
+            }
+
+            // 检查棋盘是否填满
+            isBoardComplete() {
+                for (let i = 0; i < 9; i++) {
+                    for (let j = 0; j < 9; j++) {
+                        if (this.board[i][j] === 0) return false;
+                    }
+                }
+                return true;
+            }
+
+            // 检查解决方案
+            checkSolution() {
+                for (let i = 0; i < 9; i++) {
+                    for (let j = 0; j < 9; j++) {
+                        if (this.board[i][j] !== this.solution[i][j]) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
+
+            // 游戏胜利
+            gameWon() {
+                this.stopTimer();
+                this.incrementWinCount();
+                this.updateWinCountDisplay();
+                
+                // 显示胜利消息
+                this.winMessage.textContent = `恭喜你！用时 ${this.formatTime(this.timer)} 完成数独！这是你第 ${this.winCount} 次胜利。`;
+                this.showWinModal();
+                
+                // 撒花效果
+                this.createConfetti();
+            }
+
+            // 移动选择
+            moveSelection(dx, dy) {
+                if (!this.selectedCell) {
+                    this.selectCell(4, 4);
+                    return;
+                }
+
+                let { row, col } = this.selectedCell;
+                let newRow = row + dy;
+                let newCol = col + dx;
+
+                // 边界检查
+                if (newRow < 0) newRow = 0;
+                if (newRow > 8) newRow = 8;
+                if (newCol < 0) newCol = 0;
+                if (newCol > 8) newCol = 8;
+
+                this.selectCell(newRow, newCol);
+            }
+
+            // 新游戏
+            newGame() {
+                this.generateSudoku();
+                this.renderBoard();
+                this.resetTimer();
+                this.startTimer();
+                this.selectedCell = null;
+                
+                // 清除所有错误标记
+                document.querySelectorAll('.cell.error, .cell.correct').forEach(cell => {
+                    cell.classList.remove('error', 'correct');
+                });
+            }
+
+            // 计时器功能
+            startTimer() {
+                this.timerInterval = setInterval(() => {
+                    this.timer++;
+                    this.updateTimerDisplay();
+                }, 1000);
+            }
+
+            stopTimer() {
+                if (this.timerInterval) {
+                    clearInterval(this.timerInterval);
+                    this.timerInterval = null;
+                }
+            }
+
+            resetTimer() {
+                this.stopTimer();
+                this.timer = 0;
+                this.updateTimerDisplay();
+            }
+
+            updateTimerDisplay() {
+                this.timerElement.textContent = this.formatTime(this.timer);
+            }
+
+            formatTime(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+
+            // 胜利次数管理
+            getWinCount() {
+                const count = localStorage.getItem('sudokuWinCount');
+                return count ? parseInt(count) : 0;
+            }
+
+            incrementWinCount() {
+                this.winCount++;
+                localStorage.setItem('sudokuWinCount', this.winCount.toString());
+            }
+
+            updateWinCountDisplay() {
+                this.winCountElement.textContent = this.winCount;
+            }
+
+            // 弹窗控制
+            showWinModal() {
+                this.winModal.classList.add('active');
+            }
+
+            hideWinModal() {
+                this.winModal.classList.remove('active');
+            }
+
+            // 临时消息提示
+            showTemporaryMessage(message, type) {
+                // 创建临时消息元素
+                const toast = document.createElement('div');
+                toast.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    padding: 15px 25px;
+                    background: ${type === 'success' ? 'linear-gradient(135deg, #56ab2f 0%, #a8e063 100%)' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'};
+                    color: white;
+                    border-radius: 10px;
+                    font-weight: bold;
+                    z-index: 2000;
+                    animation: slideDown 0.3s ease;
+                `;
+                toast.textContent = message;
+                document.body.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.style.animation = 'slideUp 0.3s ease';
+                    setTimeout(() => {
+                        if (document.body.contains(toast)) {
+                            document.body.removeChild(toast);
+                        }
+                    }, 300);
+                }, 2000);
+            }
+
+            // 撒花效果
+            createConfetti() {
+                const colors = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#ff99ff', '#ff6b9d'];
+                
+                for (let i = 0; i < 100; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.left = Math.random() * 100 + 'vw';
+                    confetti.style.top = '-10px';
+                    confetti.style.animation = `confettiFall ${2 + Math.random() * 3}s linear`;
+                    confetti.style.animationDelay = Math.random() * 2 + 's';
+                    
+                    document.body.appendChild(confetti);
+                    
+                    setTimeout(() => {
+                        if (document.body.contains(confetti)) {
+                            document.body.removeChild(confetti);
+                        }
+                    }, 5000 + Math.random() * 2000);
+                }
+            }
+        }
+
+        // 添加CSS动画
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes confettiFall {
+                0% {
+                    transform: translateY(0) rotate(0deg);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translateY(100vh) rotate(720deg);
+                    opacity: 0;
+                }
+            }
+            
+            @keyframes slideDown {
+                0% {
+                    transform: translateX(-50%) translateY(-100%);
+                    opacity: 0;
+                }
+                100% {
+                    transform: translateX(-50%) translateY(0);
+                    opacity: 1;
+                }
+            }
+            
+            @keyframes slideUp {
+                0% {
+                    transform: translateX(-50%) translateY(0);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translateX(-50%) translateY(-100%);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // 初始化游戏
+        document.addEventListener('DOMContentLoaded', () => {
+            const game = new SudokuGame();
+        });
+    </script>
+</body>
+</html>
